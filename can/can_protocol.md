@@ -29,6 +29,10 @@ zero and ignored by decoders.
 | `0x300` | `BMS_Status` | BMS | VCU, dashboard, logger |
 | `0x400` | `VCU_Status` | VCU | Dashboard, logger |
 
+All four messages currently have a nominal transmission period of 100 ms. The
+periods are configurable in the PC nodes so timing can evolve without changing
+the payload definitions.
+
 ## `0x100` VCU_Command
 
 | Byte(s) | Field | Encoding |
@@ -74,11 +78,28 @@ Positive pack current represents discharge.
 | 4 | `fault_code` | Unsigned 8-bit; zero means no fault |
 | 5-7 | Reserved | Zero |
 
+### Initial VCU fault codes
+
+| Code | Name | Meaning |
+| ---: | --- | --- |
+| 0 | `NONE` | No active VCU fault |
+| 1 | `SYSTEM_FAULT` | BMS or inverter reports `FAULT` |
+| 2 | `BRAKE_THROTTLE` | Brake and accelerator are active together |
+| 3 | `CAN_TIMEOUT_BMS` | No new `BMS_Status` for more than 500 ms |
+| 4 | `CAN_TIMEOUT_INVERTER` | No new `Inverter_Status` for more than 500 ms |
+| 5 | `ESTOP_ACTIVE` | Virtual or physical emergency stop is active |
+
+## Receive timeout behavior
+
+The VCU resets a receive timer only when it receives a new status frame. If the
+`0x300` or `0x200` timer exceeds 500 ms, the VCU enters `FAULT`, disables the
+inverter command, requests zero torque, and reports the corresponding timeout
+fault code in `VCU_Status`.
+
 ## Future protocol work
 
-- Define transmission periods and receive timeouts
+- Validate transmission periods and receive timeouts against future hardware
 - Assign detailed subsystem fault codes
 - Add alive counters and integrity checks
 - Decide how invalid and unavailable measurements are represented
 - Validate the protocol before any hardware integration
-

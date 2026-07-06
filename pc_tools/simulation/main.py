@@ -50,8 +50,9 @@ def run_simulation() -> tuple[VirtualCANBus, FakeBMS, FakeInverter, FakeVCU, CAN
         if tick == 40:  # 4.0 s
             vcu.pedal_percent = 50
 
-        bms.update(DT_SECONDS)
         inverter.update(DT_SECONDS)
+        bms.set_traction_current(inverter.status.dc_current)
+        bms.update(DT_SECONDS)
         vcu.update(DT_SECONDS)
         logger.update(DT_SECONDS)
 

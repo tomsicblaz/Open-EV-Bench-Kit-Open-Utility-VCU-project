@@ -14,23 +14,22 @@ MESSAGE_TYPES = {
 class CANLogger:
     """Decode each newly observed frame and retain readable log lines."""
 
+    NODE_NAME = "logger"
+
     def __init__(self, bus: VirtualCANBus, print_frames: bool = False) -> None:
         self.bus = bus
         self.print_frames = print_frames
         self.lines: list[str] = []
-        self._next_frame_index = 0
 
     def update(self, dt: float) -> None:
         del dt
-        frames = self.bus.receive_all()
-        for frame in frames[self._next_frame_index :]:
+        for frame in self.bus.receive_for_node(self.NODE_NAME):
             message_type = MESSAGE_TYPES.get(frame.can_id)
             decoded = message_type.decode(frame.data) if message_type else "unknown message"
             line = f"0x{frame.can_id:03X}  {frame.data.hex(' ')}  {decoded}"
             self.lines.append(line)
             if self.print_frames:
                 print(line)
-        self._next_frame_index = len(frames)
 
 
 def main() -> None:
@@ -42,4 +41,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

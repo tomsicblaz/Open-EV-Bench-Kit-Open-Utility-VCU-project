@@ -22,3 +22,11 @@ class SystemStatus(IntEnum):
     WARNING = 1
     FAULT = 2
 
+
+class VCUFaultCode(IntEnum):
+    NONE = 0
+    SYSTEM_FAULT = 1
+    BRAKE_THROTTLE = 2
+    CAN_TIMEOUT_BMS = 3
+    CAN_TIMEOUT_INVERTER = 4
+    ESTOP_ACTIVE = 5

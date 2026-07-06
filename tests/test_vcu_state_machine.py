@@ -11,6 +11,8 @@ from pc_tools.common import (
     VirtualCANBus,
 )
 from pc_tools.fake_vcu.main import (
+    CAN_TIMEOUT_BMS,
+    CAN_TIMEOUT_INVERTER,
     FAULT_BRAKE_THROTTLE,
     FAULT_SYSTEM,
     FakeVCU,
@@ -41,7 +43,10 @@ class FakeVCUStateMachineTests(unittest.TestCase):
 
     def enter_ready(self) -> None:
         self.enter_precharge()
-        self.vcu.update(PRECHARGE_DURATION_SECONDS)
+        steps = round(PRECHARGE_DURATION_SECONDS / 0.1)
+        for _ in range(steps):
+            publish_system_statuses(self.bus)
+            self.vcu.update(0.1)
         self.assertEqual(self.vcu.state, VCUState.READY)
 
     def test_off_to_precharge(self) -> None:
@@ -54,6 +59,7 @@ class FakeVCUStateMachineTests(unittest.TestCase):
         self.enter_ready()
         self.vcu.direction = Direction.FORWARD
         self.vcu.pedal_percent = 20
+        publish_system_statuses(self.bus)
         self.vcu.update(0.1)
         self.assertEqual(self.vcu.state, VCUState.DRIVE)
 
@@ -77,9 +83,28 @@ class FakeVCUStateMachineTests(unittest.TestCase):
         self.enter_ready()
         self.vcu.pedal_percent = 20
         self.vcu.brake_active = True
+        publish_system_statuses(self.bus)
         self.vcu.update(0.1)
         self.assertEqual(self.vcu.state, VCUState.FAULT)
         self.assertEqual(self.vcu.fault_code, FAULT_BRAKE_THROTTLE)
+
+    def test_bms_timeout_causes_fault(self) -> None:
+        self.vcu.update(0.1)  # Consume the initial healthy status frames.
+        for _ in range(6):
+            inverter = InverterStatus(0, 0.0, 25, 25, SystemStatus.OK, 0)
+            self.bus.send(InverterStatus.CAN_ID, inverter.encode())
+            self.vcu.update(0.1)
+        self.assertEqual(self.vcu.state, VCUState.FAULT)
+        self.assertEqual(self.vcu.fault_code, CAN_TIMEOUT_BMS)
+
+    def test_inverter_timeout_causes_fault(self) -> None:
+        self.vcu.update(0.1)  # Consume the initial healthy status frames.
+        for _ in range(6):
+            bms = BMSStatus(320.0, 0.0, 80, 25, SystemStatus.OK, 0)
+            self.bus.send(BMSStatus.CAN_ID, bms.encode())
+            self.vcu.update(0.1)
+        self.assertEqual(self.vcu.state, VCUState.FAULT)
+        self.assertEqual(self.vcu.fault_code, CAN_TIMEOUT_INVERTER)
 
 
 if __name__ == "__main__":

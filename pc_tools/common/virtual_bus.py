@@ -10,10 +10,11 @@ class CANFrame:
 
 
 class VirtualCANBus:
-    """Store CAN frames in send order until explicitly cleared."""
+    """Broadcast CAN frames to receivers with independent read cursors."""
 
     def __init__(self) -> None:
         self._frames: list[CANFrame] = []
+        self._receive_cursors: dict[str, int] = {}
 
     def send(self, can_id: int, data: bytes) -> None:
         if not 0 <= can_id <= 0x7FF:
@@ -23,9 +24,22 @@ class VirtualCANBus:
         self._frames.append(CANFrame(can_id, bytes(data)))
 
     def receive_all(self) -> list[CANFrame]:
-        """Return a snapshot; frames remain available to other simulated nodes."""
+        """Return the complete history without changing any node cursor."""
         return list(self._frames)
+
+    def receive_for_node(self, node_name: str) -> list[CANFrame]:
+        """Return frames not yet read by this node.
+
+        Reading advances only this node's cursor. Other receivers can still read
+        the same frames, matching the broadcast behavior of a physical CAN bus.
+        """
+        if not node_name:
+            raise ValueError("node_name must not be empty")
+        start_index = self._receive_cursors.get(node_name, 0)
+        frames = self._frames[start_index:]
+        self._receive_cursors[node_name] = len(self._frames)
+        return list(frames)
 
     def clear(self) -> None:
         self._frames.clear()
-
+        self._receive_cursors.clear()
